@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedCore Enterprise HIS — Kasalxona Axborot Tizimi</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- TO'LOV VA KASSA CHEKI MODALI -->
+    <div id="receiptModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3>Kassa To'lovi va Fiskal Chek</h3>
+                <button class="close-btn" onclick="closeReceiptModal()">×</button>
+            </div>
+
+            <div id="paymentFormBox" class="hidden">
+                <p class="modal-info">Bemor: <strong id="payPatName"></strong></p>
+                <p class="modal-info">Shifokor: <strong id="payDocName"></strong></p>
+                <p class="modal-info">Xizmat narxi: <strong id="payAmount" class="price-highlight"></strong></p>
+                <div class="form-group" style="margin-top:12px;">
+                    <label>To'lov usuli</label>
+                    <select id="payMethodSelect">
+                        <option value="Naqd pul">Naqd pul</option>
+                        <option value="Uzcard / Humo terminal">Uzcard / Humo terminal</option>
+                        <option value="Click / Payme QR">Click / Payme QR</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary full-width" onclick="confirmPayment()">To'lovni tasdiqlash va Chek chiqarish</button>
+            </div>
+
+            <div id="printableReceipt" class="receipt-paper hidden">
+                <div class="rec-header">
+                    <h4>MEDCORE ENTERPRISE HOSPITAL</h4>
+                    <p>Namangan sh., Markaziy tibbiyot klasteri</p>
+                    <p>STIR: 309482715 | Call-markaz: 1103</p>
+                </div>
+                <div class="rec-divider">----------------------------------------</div>
+                <div class="rec-row"><span>Chek raqami:</span><strong id="rCode"></strong></div>
+                <div class="rec-row"><span>Sana / Vaqt:</span><span id="rDate"></span></div>
+                <div class="rec-row"><span>Navbat raqami:</span><strong id="rQueue"></strong></div>
+                <div class="rec-divider">----------------------------------------</div>
+                <div class="rec-row"><span>Bemor:</span><strong id="rPatient"></strong></div>
+                <div class="rec-row"><span>Pasport:</span><span id="rPassport"></span></div>
+                <div class="rec-row"><span>Shifokor:</span><span id="rDoctor"></span></div>
+                <div class="rec-row"><span>Xona:</span><span id="rRoom"></span></div>
+                <div class="rec-divider">----------------------------------------</div>
+                <div class="rec-row"><span>To'lov turi:</span><strong id="rMethod"></strong></div>
+                <div class="rec-row total"><span>JAMI TO'LANDI:</span><strong id="rTotal"></strong></div>
+                <div class="rec-divider">----------------------------------------</div>
+                <div class="rec-footer">
+                    <p>HOLATI: TO'LANGAN (FISKAL TASDIQLANGAN)</p>
+                    <div class="barcode">|||| ||| || |||| ||| |||| || |||</div>
+                    <p>Chekni shifokor xonasi oldida taqdim eting.</p>
+                </div>
+                <button class="btn btn-primary full-width no-print" style="margin-top:12px;" onclick="window.print()">Chekni chop etish (Print)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- KIRISH OYNASI -->
+    <div id="loginScreen" class="login-wrapper">
+        <div class="login-card">
+            <div class="brand-logo">
+                <div class="cross-icon">+</div>
+                <div>
+                    <h1>MedCore HIS</h1>
+                    <span>Kasalxona boshqaruv va EMR tizimi</span>
+                </div>
+            </div>
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Xodim Emaili</label>
+                    <input type="email" id="loginEmail" value="admin@medcore.uz" required>
+                </div>
+                <div class="form-group">
+                    <label>Parol</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="loginPassword" value="Admin123!" required>
+                        <button type="button" class="eye-btn" onclick="togglePassVisibility('loginPassword', this)">👁</button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">Tizimga kirish</button>
+            </form>
+            <div class="demo-hint">
+                <strong>Sinov hisoblari (12 ta shifokor mavjud):</strong><br>
+                <b>Admin (Barcha ma'lumotlar):</b> <code>admin@medcore.uz</code> | <code>Admin123!</code><br>
+                <b>Nevropatolog:</b> <code>nilufar@medcore.uz</code> | <code>Doctor123!</code><br>
+                <b>Xirurg:</b> <code>rustam@medcore.uz</code> | <code>Doctor123!</code><br>
+                <b>Stomatolog:</b> <code>jamshid@medcore.uz</code> | <code>Doctor123!</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- ASOSIY HIS PANEL -->
+    <div id="mainApp" class="app-layout hidden">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="cross-icon small">+</div>
+                <h2>MedCore HIS</h2>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" onclick="openSection('overview', this)">1. Statistika va Moliya</button>
+                <button class="nav-btn" onclick="openSection('appointments', this)">2. Qabul navbatlari va Chek</button>
+                <button class="nav-btn" onclick="openSection('patients', this)">3. Bemorlar kartotekasi (EMR)</button>
+                <button class="nav-btn" onclick="openSection('records', this)">4. Tashxis va Kasalliklar</button>
+                <button class="nav-btn" onclick="openSection('wards', this)">5. Statsionar (Palatalar)</button>
+                <button class="nav-btn" onclick="openSection('labs', this)">6. Laboratoriya va UZI/MRT</button>
+                <button class="nav-btn" onclick="openSection('pharmacy', this)">7. Shifoxona Dorixonasi</button>
+                <button class="nav-btn" onclick="openSection('doctors', this)">8. Shifokorlar (12 bo'lim)</button>
+                <button class="nav-btn" onclick="openSection('profile', this)">9. Shaxsiy kabinet va Parol</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-badge">
+                    <span class="role-pill" id="loggedRolePill">Role</span>
+                    <strong id="loggedUserName">...</strong>
+                    <span id="loggedUserDept">...</span>
+                </div>
+                <button class="btn btn-danger full-width" onclick="handleLogout()">Chiqish</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <!-- 1. STATISTIKA VA MOLIYA -->
+            <section id="sec-overview" class="content-sec">
+                <div class="sec-header">
+                    <h2 id="dashboardTitle">Kasalxona faoliyati monitoringi</h2>
+                    <span class="date-badge" id="todayDate"></span>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Bemorlar soni</span>
+                        <h3 id="statPatients">0</h3>
+                        <small class="trend up">Elektron kartotekada</small>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Navbatlar / Bo'sh koykalar</span>
+                        <h3 id="statAppointments">0</h3>
+                        <small class="trend" id="lblWardInfo">Statsionar holati</small>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Kassa tushumi (To'langan)</span>
+                        <h3 id="statRevenue">0 so'm</h3>
+                        <small class="trend up" id="lblPaidCount">0 ta chek</small>
+                    </div>
+                    <div class="stat-card highlight-card">
+                        <span class="stat-label" id="lblShareStat">Shifokor sof daromadi</span>
+                        <h3 id="statDoctorShare">0 so'm</h3>
+                        <small class="trend up" id="lblSharePercent">Ulush: 50%</small>
+                    </div>
+                </div>
+
+                <!-- Admin uchun: 12 ta shifokor kesimida daromad jadvali -->
+                <div id="adminEarningsPanel" class="panel-card hidden">
+                    <h3>Shifokorlar kesimida daromad va ulush hisoboti (Faqat Admin uchun)</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Shifokor F.I.Sh.</th>
+                                    <th>Bo'lim / Xona</th>
+                                    <th>Qabullar</th>
+                                    <th>Umumiy tushum</th>
+                                    <th>Ulush (%)</th>
+                                    <th>Shifokorga tegadigan pul</th>
+                                </tr>
+                            </thead>
+                            <tbody id="doctorEarningsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <h3>Bugungi navbatlar monitori</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Navbat</th>
+                                    <th>Vaqt</th>
+                                    <th>Bemor</th>
+                                    <th>Shifokor</th>
+                                    <th>To'lov</th>
+                                    <th>Holat</th>
+                                </tr>
+                            </thead>
+                            <tbody id="overviewAppointmentsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. QABUL NAVBATLARI VA CHEK -->
+            <section id="sec-appointments" class="content-sec hidden">
+                <div class="sec-header"><h2>Qabul navbatlari va Kassa cheklari</h2></div>
+                <div class="panel-card">
+                    <h3>Yangi navbatga yozish</h3>
+                    <form class="grid-form" onsubmit="createAppointment(event)">
+                        <div class="form-group">
+                            <label>Bemorni tanlang</label>
+                            <select id="appPatientSelect" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Shifokorni tanlang (narxi avtomatik chiqadi)</label>
+                            <select id="appDoctorSelect" onchange="autoFillDocFee()" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Sana</label>
+                            <input type="date" id="appDate" value="2026-12-14" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Vaqt</label>
+                            <input type="time" id="appTime" value="14:30" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Ko'rik narxi (so'm)</label>
+                            <input type="number" id="appFee" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Bemor shikoyati</label>
+                            <input type="text" id="appComplaint" placeholder="Masalan: Harorat va yo'tal" required>
+                        </div>
+                        <div class="form-group full-col">
+                            <button type="submit" class="btn btn-primary">Navbatga yozish</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="panel-card">
+                    <h3>Navbatlar va Chek chiqarish</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Navbat №</th>
+                                    <th>Sana / Vaqt</th>
+                                    <th>Bemor</th>
+                                    <th>Shifokor</th>
+                                    <th>Summa</th>
+                                    <th>To'lov / Chek</th>
+                                    <th>Holat</th>
+                                </tr>
+                            </thead>
+                            <tbody id="appointmentsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. BEMORLAR BAZASI -->
+            <section id="sec-patients" class="content-sec hidden">
+                <div class="sec-header">
+                    <h2>Bemorlar elektron bazasi (EMR)</h2>
+                    <input type="text" id="patientSearch" class="search-input" placeholder="Ism yoki pasport qidirish..." onkeyup="filterPatients()">
+                </div>
+                <div class="panel-card">
+                    <h3>Yangi bemorni ro'yxatga olish</h3>
+                    <form class="grid-form" onsubmit="createPatient(event)">
+                        <div class="form-group"><label>F.I.Sh.</label><input type="text" id="patName" required></div>
+                        <div class="form-group"><label>Tug'ilgan sana</label><input type="date" id="patBirth" required></div>
+                        <div class="form-group"><label>Jinsi</label><select id="patGender"><option value="Erkak">Erkak</option><option value="Ayol">Ayol</option></select></div>
+                        <div class="form-group"><label>Telefon</label><input type="text" id="patPhone" placeholder="+998901234567" required></div>
+                        <div class="form-group"><label>Pasport seriyasi</label><input type="text" id="patPassport" placeholder="AD1234567" required></div>
+                        <div class="form-group"><label>Qon guruhi</label><select id="patBlood"><option value="O(I) Rh+">O(I) Rh+</option><option value="A(II) Rh+">A(II) Rh+</option><option value="B(III) Rh+">B(III) Rh+</option><option value="AB(IV) Rh+">AB(IV) Rh+</option></select></div>
+                        <div class="form-group"><label>Allergiyalar (muhim!)</label><input type="text" id="patAllergy" value="Yo'q"></div>
+                        <div class="form-group"><label>Manzil</label><input type="text" id="patAddress" required></div>
+                        <div class="form-group full-col"><button type="submit" class="btn btn-primary">Bazaga saqlash</button></div>
+                    </form>
+                </div>
+                <div class="panel-card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>F.I.Sh.</th><th>Tug'ilgan sana</th><th>Telefon</th><th>Pasport</th><th>Qon guruhi</th><th>Allergiya</th></tr></thead>
+                            <tbody id="patientsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. TASHXIS VA KASALLIKLAR -->
+            <section id="sec-records" class="content-sec hidden">
+                <div class="sec-header"><h2>Tashxis qo'yish va MKB-10 Kasalliklar bazasi</h2></div>
+                <div class="panel-card">
+                    <h3>Bemorga tashxis va elektron retsept yozish</h3>
+                    <form class="grid-form" onsubmit="createRecord(event)">
+                        <div class="form-group"><label>Bemor</label><select id="recPatientSelect" required></select></div>
+                        <div class="form-group"><label>Kasallik (MKB-10)</label><select id="recDiseaseSelect" onchange="autoFillTreatment()" required></select></div>
+                        <div class="form-group full-col"><label>Tayinlangan dorilar</label><input type="text" id="recPrescription" required></div>
+                        <div class="form-group full-col"><label>Qo'shimcha tavsiya</label><input type="text" id="recNotes"></div>
+                        <div class="form-group full-col"><button type="submit" class="btn btn-primary">Tashxisni saqlash</button></div>
+                    </form>
+                </div>
+
+                <div class="panel-card">
+                    <h3>Katalogga yangi kasallik kiritish</h3>
+                    <form class="grid-form" onsubmit="createDisease(event)">
+                        <div class="form-group"><label>MKB-10 Kodi</label><input type="text" id="disCode" placeholder="K29.7" required></div>
+                        <div class="form-group"><label>Kasallik nomi</label><input type="text" id="disName" placeholder="Surunkali gastrit" required></div>
+                        <div class="form-group"><label>Bo'lim</label><input type="text" id="disDept" placeholder="Terapiya" required></div>
+                        <div class="form-group"><label>Standart muolaja</label><input type="text" id="disTreat" placeholder="Omez 20mg" required></div>
+                        <div class="form-group full-col"><button type="submit" class="btn btn-primary">Kasallikni qo'shish</button></div>
+                    </form>
+                </div>
+
+                <div class="panel-card">
+                    <h3>Qo'yilgan tashxislar arxivi</h3>
+                    <div id="recordsList" class="records-grid"></div>
+                </div>
+            </section>
+
+            <!-- 5. STATSIONAR (PALATA VA KOYKALAR) -->
+            <section id="sec-wards" class="content-sec hidden">
+                <div class="sec-header"><h2>Statsionar bo'lim — Palata va Koykalar fondi</h2></div>
+                <div id="wardsGrid" class="doctors-grid"></div>
+            </section>
+
+            <!-- 6. LABORATORIYA VA DIAGNOSTIKA -->
+            <section id="sec-labs" class="content-sec hidden">
+                <div class="sec-header"><h2>Laboratoriya, UZI va MRT tekshiruvlari</h2></div>
+                <div class="panel-card">
+                    <h3>Yangi tahlil / tekshiruvga yo'llanma berish</h3>
+                    <form class="grid-form" onsubmit="createLabTest(event)">
+                        <div class="form-group"><label>Bemor</label><select id="labPatientSelect" required></select></div>
+                        <div class="form-group">
+                            <label>Tekshiruv turi</label>
+                            <select id="labTestName">
+                                <option value="Umumiy qon va siydik tahlili">Umumiy qon va siydik tahlili (65 000 so'm)</option>
+                                <option value="Biokimyoviy qon tahlili (Jigar/Buyrak)">Biokimyoviy qon tahlili (110 000 so'm)</option>
+                                <option value="Ichki a'zolar UZI tekshiruvi">Ichki a'zolar UZI tekshiruvi (130 000 so'm)</option>
+                                <option value="EKG va Yurak Exokardiografiyasi">EKG va Yurak Exokardiografiyasi (150 000 so'm)</option>
+                                <option value="MRT / MSKT diagnostika">MRT / MSKT diagnostika (450 000 so'm)</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-col"><button type="submit" class="btn btn-primary">Laboratoriyaga yuborish</button></div>
+                    </form>
+                </div>
+                <div class="panel-card">
+                    <h3>Tahlil natijalari</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Bemor</th><th>Tekshiruv</th><th>Buyurtmachi</th><th>Holat</th><th>Natija / Xulosa</th><th>Amal</th></tr></thead>
+                            <tbody id="labsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7. DORIXONA (APTEKA) -->
+            <section id="sec-pharmacy" class="content-sec hidden">
+                <div class="sec-header"><h2>Shifoxona Dorixonasi va Dori-darmonlar ombori</h2></div>
+                <div class="panel-card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Dori nomi</th><th>Kategoriya</th><th>Ombordagi qoldiq</th><th>Narxi</th><th>Bemorga berish</th></tr></thead>
+                            <tbody id="pharmacyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8. SHIFOKORLAR (12 BO'LIM) -->
+            <section id="sec-doctors" class="content-sec hidden">
+                <div class="sec-header"><h2>Shifoxona mutaxassislari (12 ta bo'lim)</h2></div>
+                <div id="addDoctorPanel" class="panel-card hidden">
+                    <h3>Yangi shifokor qo'shish (Admin)</h3>
+                    <form class="grid-form" onsubmit="createDoctor(event)">
+                        <div class="form-group"><label>F.I.Sh.</label><input type="text" id="docName" required></div>
+                        <div class="form-group"><label>Bo'lim</label><input type="text" id="docDept" required></div>
+                        <div class="form-group"><label>Email</label><input type="email" id="docEmail" required></div>
+                        <div class="form-group"><label>Parol</label><input type="text" id="docPass" value="Doctor123!" required></div>
+                        <div class="form-group"><label>Xona</label><input type="text" id="docRoom" required></div>
+                        <div class="form-group"><label>Telefon</label><input type="text" id="docPhone" required></div>
+                        <div class="form-group"><label>Ko'rik narxi (so'm)</label><input type="number" id="docFee" value="130000" required></div>
+                        <div class="form-group"><label>Ulush (%)</label><input type="number" id="docShare" value="50" required></div>
+                        <div class="form-group full-col"><button type="submit" class="btn btn-primary">Shifokor qo'shish</button></div>
+                    </form>
+                </div>
+                <div id="doctorsGrid" class="doctors-grid"></div>
+            </section>
+
+            <!-- 9. SHAXSIY KABINET -->
+            <section id="sec-profile" class="content-sec hidden">
+                <div class="sec-header"><h2>Shaxsiy kabinet va Parolni o'zgartirish</h2></div>
+                <div class="panel-card" style="max-width:560px;">
+                    <form onsubmit="updateProfile(event)">
+                        <div class="form-group"><label>F.I.Sh.</label><input type="text" id="profName" required></div>
+                        <div class="form-group"><label>Email (Login)</label><input type="email" id="profEmail" disabled style="background:#e2e8f0;"></div>
+                        <div class="form-group"><label>Bo'lim va Ulush</label><input type="text" id="profDept" disabled style="background:#e2e8f0;"></div>
+                        <div class="form-group"><label>Xona raqami</label><input type="text" id="profRoom" required></div>
+                        <div class="form-group"><label>Telefon</label><input type="text" id="profPhone" required></div>
+                        <div class="form-group">
+                            <label>Yangi parol (o'zgartirish uchun kiriting)</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="profNewPass" placeholder="Kamida 6 belgi...">
+                                <button type="button" class="eye-btn" onclick="togglePassVisibility('profNewPass', this)">👁</button>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Saqlash</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
